@@ -2,7 +2,7 @@
   "$schema": "https://go.kicad.org/pcm/schemas/v1",
   "name": "ShieldingCan",
   "description": "Via fences and solder-mask openings for PCB shielding cans",
-  "description_full": "Generates rows of stitching vias and solder-mask openings around a selected rectangle on User.Drawings, to prepare a PCB for soldered metal shielding cans. Avoids tracks, pads, existing vias and courtyards.",
+  "description_full": "Generates rows of stitching vias and solder-mask openings around a selected rectangle on User.Drawings, to prepare a PCB for soldered metal shielding cans. Avoids tracks, pads, existing vias and courtyards. Modified version by vxksnz of the original plugin by Sergiy Ozymok (ozzysv), with live preview, spaced pads, optional copper and Spanish.",
   "identifier": "com.github.ozzysv.ShieldingCan",
   "type": "plugin",
   "author": {
@@ -11,9 +11,16 @@
       "web": "https://github.com/ozzysv"
     }
   },
+  "maintainer": {
+    "name": "vxksnz",
+    "contact": {
+      "web": "https://github.com/vxksnz"
+    }
+  },
   "license": "GPL-3.0",
   "resources": {
-    "homepage": "https://github.com/ozzysv/ShieldingCan"
+    "homepage": "https://github.com/vxksnz/ShieldingCan",
+    "original project": "https://github.com/ozzysv/ShieldingCan"
   },
   "keep_on_update": ["shieldingcan_settings\\.json$"],
   "versions": [

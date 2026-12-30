@@ -11,6 +11,7 @@ For KiCad 9.0+ (SWIG API for compatibility with wx dialogs)
 # Copyright 2026 Sergiy Ozymok https://github.com/ozzysv
 #
 # original plugin         https://github.com/ozzysv/ShieldingCan
+# modified by vxksnz, 2026-12-30: https://github.com/vxksnz/ShieldingCan
 #
 # GPL-3.0 license
 

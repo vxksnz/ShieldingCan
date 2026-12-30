@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FILES = {
+    "LICENSE": "plugins/LICENSE",
     "src/__init__.py": "plugins/__init__.py",
     "src/shieldingcan.py": "plugins/shieldingcan.py",
     "src/shieldingcan.png": "plugins/shieldingcan.png",
