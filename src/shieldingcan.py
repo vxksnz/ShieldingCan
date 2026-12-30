@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ShieldingCan v0.2.6 for KiCad 9.x
+ShieldingCan for KiCad 9.x
 
 Rectangle-based via guard / via fence generator.
 
@@ -25,15 +25,21 @@ import pcbnew
 PLUGIN_NAME = "ShieldingCan"
 GROUP_NAME = "SHIELDING_CAN"
 OLD_GROUP_NAMES = ("GUARD_TRACE",)
-VERSION = "0.4.10"
+VERSION = "0.5.0"
 CONFIG_APP = "ShieldingCan"
 SETTINGS_FILE_NAME = "shieldingcan_settings.json"
 COURTYARD_VIA_EXTRA_MARGIN_MM = 0.00
+SILK_WIDTH_MM = 0.15
+SILK_END_MARGIN_MM = 0.20
+STYLE_SPACED = 1
+VIAS_PADS, VIAS_PERIMETER, VIAS_NONE = 0, 1, 2
+MAX_PREVIEW_VIAS = 10000
 
 LANGUAGES = {
     "English": "en",
     "Deutsch": "de",
     "Українська": "uk",
+    "Español": "es",
 }
 
 TRANSLATIONS = {
@@ -88,6 +94,34 @@ TRANSLATIONS = {
         "report_zones": "Zones/polygons",
         "report_ignored": "ignored",
         "report_adjusted_pitch": "Adjusted pitch per side",
+        "style_settings": "Shield style",
+        "style": "Style",
+        "style_solid": "Continuous",
+        "style_spaced": "Spaced pads",
+        "pad_length": "Pad length",
+        "pad_gap": "Gap between pads",
+        "gap_vias": "Vias in spaced mode",
+        "vias_pads": "Only in pads",
+        "vias_perimeter": "Whole perimeter",
+        "vias_none": "No vias",
+        "copper": "Create copper",
+        "silk": "Silkscreen lines in gaps",
+        "tip_style": "Continuous frame, or separate pads with L-shaped corners.",
+        "tip_pad_length": "Requested pad length. The plugin adjusts it so each side is symmetrical.",
+        "tip_pad_gap": "Exact distance between neighbouring pads.",
+        "tip_gap_vias": "Where vias are placed when the pads are spaced.",
+        "tip_copper": "Add copper on the selected net under every mask opening. Without it, a copper zone must already exist there.",
+        "tip_silk": "Draw a silkscreen line in every gap, on the same side as the mask.",
+        "preview": "Preview",
+        "preview_no_copper": "Mask only: a copper zone is needed underneath.",
+        "err_select": "Select exactly one graphic rectangle on User.Drawings, then run ShieldingCan.",
+        "err_layer": "The selected source rectangle must be on User.Drawings.",
+        "err_pitch": "Desired via pitch must be greater than zero.",
+        "err_drill": "Drill must not be larger than via diameter.",
+        "err_net": "Net '{name}' was not found in this board.",
+        "err_value": "{name}: enter a number between 0 and 1000 mm.",
+        "err_pad_size": "The pads do not fit: use a larger rectangle, a longer pad, a gap greater than zero, or fewer rows.",
+        "err_too_many": "Too many vias to preview. Increase the via pitch.",
     },
     "de": {
         "via_settings": "Via-Einstellungen",
@@ -140,6 +174,34 @@ TRANSLATIONS = {
         "report_zones": "Zonen/Polygone",
         "report_ignored": "ignoriert",
         "report_adjusted_pitch": "Angepasster Via-Abstand pro Seite",
+        "style_settings": "Abschirmungsstil",
+        "style": "Stil",
+        "style_solid": "Durchgehend",
+        "style_spaced": "Einzelne Pads",
+        "pad_length": "Pad-Länge",
+        "pad_gap": "Lücke zwischen Pads",
+        "gap_vias": "Vias bei einzelnen Pads",
+        "vias_pads": "Nur in Pads",
+        "vias_perimeter": "Gesamter Umfang",
+        "vias_none": "Keine Vias",
+        "copper": "Kupfer erzeugen",
+        "silk": "Bestückungsdruck-Linien in Lücken",
+        "tip_style": "Durchgehender Rahmen oder einzelne Pads mit L-förmigen Ecken.",
+        "tip_pad_length": "Gewünschte Pad-Länge. Sie wird angepasst, damit jede Seite symmetrisch ist.",
+        "tip_pad_gap": "Exakter Abstand zwischen benachbarten Pads.",
+        "tip_gap_vias": "Position der Vias bei einzelnen Pads.",
+        "tip_copper": "Kupfer im gewählten Netz unter jeder Maskenöffnung erzeugen. Andernfalls muss dort bereits eine Kupferzone vorhanden sein.",
+        "tip_silk": "Zeichnet in jeder Lücke eine Bestückungsdruck-Linie auf der Maskenseite.",
+        "preview": "Vorschau",
+        "preview_no_copper": "Nur Maske: Darunter wird eine Kupferzone benötigt.",
+        "err_select": "Genau ein Rechteck auf User.Drawings auswählen und ShieldingCan starten.",
+        "err_layer": "Das ausgewählte Rechteck muss auf User.Drawings liegen.",
+        "err_pitch": "Der gewünschte Via-Abstand muss größer als null sein.",
+        "err_drill": "Die Bohrung darf nicht größer als der Via-Durchmesser sein.",
+        "err_net": "Netz '{name}' wurde auf dieser Leiterplatte nicht gefunden.",
+        "err_value": "{name}: Zahl zwischen 0 und 1000 mm eingeben.",
+        "err_pad_size": "Die Pads passen nicht: größeres Rechteck, längeres Pad, Lücke größer als null oder weniger Reihen verwenden.",
+        "err_too_many": "Zu viele Vias für die Vorschau. Via-Abstand vergrößern.",
     },
     "uk": {
         "via_settings": "Налаштування via",
@@ -192,6 +254,114 @@ TRANSLATIONS = {
         "report_zones": "Зони/полігони",
         "report_ignored": "ігноруються",
         "report_adjusted_pitch": "Скоригований крок для кожної сторони",
+        "style_settings": "Стиль екрана",
+        "style": "Стиль",
+        "style_solid": "Суцільний",
+        "style_spaced": "Окремі майданчики",
+        "pad_length": "Довжина майданчика",
+        "pad_gap": "Проміжок між майданчиками",
+        "gap_vias": "Via для окремих майданчиків",
+        "vias_pads": "Лише в майданчиках",
+        "vias_perimeter": "Увесь периметр",
+        "vias_none": "Без via",
+        "copper": "Створити мідь",
+        "silk": "Лінії шовкографії в проміжках",
+        "tip_style": "Суцільна рамка або окремі майданчики з L-подібними кутами.",
+        "tip_pad_length": "Бажана довжина майданчика. Плагін підлаштовує її для симетрії кожної сторони.",
+        "tip_pad_gap": "Точна відстань між сусідніми майданчиками.",
+        "tip_gap_vias": "Де розміщувати via, якщо майданчики окремі.",
+        "tip_copper": "Додати мідь вибраної мережі під кожним відкриттям маски. Інакше там уже має бути мідна зона.",
+        "tip_silk": "Малює лінію шовкографії в кожному проміжку на стороні маски.",
+        "preview": "Попередній перегляд",
+        "preview_no_copper": "Лише маска: під нею потрібна мідна зона.",
+        "err_select": "Виберіть рівно один прямокутник на User.Drawings і запустіть ShieldingCan.",
+        "err_layer": "Вибраний прямокутник має бути на User.Drawings.",
+        "err_pitch": "Бажаний крок via має бути більшим за нуль.",
+        "err_drill": "Отвір не може бути більшим за діаметр via.",
+        "err_net": "Мережу '{name}' не знайдено на цій платі.",
+        "err_value": "{name}: введіть число від 0 до 1000 мм.",
+        "err_pad_size": "Майданчики не вміщуються: збільште прямокутник або довжину майданчика, задайте проміжок більше нуля чи зменште кількість рядів.",
+        "err_too_many": "Забагато via для перегляду. Збільште крок via.",
+    },
+    "es": {
+        "via_settings": "Ajustes de vías",
+        "mask_settings": "Ajustes de máscara",
+        "via_diameter": "Diámetro de vía",
+        "drill": "Taladro",
+        "desired_pitch": "Paso deseado entre vías",
+        "rows": "Filas",
+        "row_spacing": "Separación entre filas",
+        "first_row_offset": "Distancia a la primera fila",
+        "collision_clearance": "Separación a obstáculos",
+        "staggered_pattern": "Patrón al tresbolillo",
+        "mask_side": "Cara de la máscara",
+        "mask_extra": "Máscara adicional por lado",
+        "keepout_margin": "Margen de corte de máscara",
+        "build_side": "Lado de construcción",
+        "net_name": "Nombre de la red",
+        "units": "Unidades",
+        "language": "Idioma",
+        "cleanup": "Eliminar los grupos SHIELDING_CAN anteriores antes de generar",
+        "info": "Origen del rectángulo: solo User.Drawings. Se ignoran zonas y polígonos.",
+        "outside": "Fuera del rectángulo",
+        "inside": "Dentro del rectángulo",
+        "both": "Ambas",
+        "none": "Ninguna",
+        "tip_via_diameter": "Diámetro total del pad de la vía.",
+        "tip_drill": "Diámetro final del taladro de las vías de cosido.",
+        "tip_desired_pitch": "Distancia deseada entre vías. El plugin ajusta el paso real para rellenar cada tramo permitido de manera uniforme.",
+        "tip_rows": "Número de filas paralelas de vías alrededor del rectángulo.",
+        "tip_row_spacing": "Distancia entre centros de filas de vías contiguas.",
+        "tip_first_row_offset": "Distancia desde el rectángulo seleccionado en User.Drawings hasta el eje de la primera fila de vías.",
+        "tip_collision_clearance": "Separación adicional entre las vías y los obstáculos de cobre, como pistas, pads y vías existentes.",
+        "tip_staggered_pattern": "Desplaza medio paso una de cada dos filas de vías para crear un patrón al tresbolillo.",
+        "tip_mask_side": "Elige en qué capas de máscara de soldadura se abre la franja de blindaje.",
+        "tip_mask_extra": "Apertura adicional de la máscara a cada lado, más allá del diámetro de la vía.",
+        "tip_keepout_margin": "Distancia adicional de corte de la máscara antes y después de un obstáculo.",
+        "tip_build_side": "Genera el blindaje fuera o dentro del rectángulo seleccionado.",
+        "tip_net_name": "Red asignada a todas las vías generadas. La lista se lee de la PCB actual.",
+        "tip_units": "Muestra y edita las dimensiones en milímetros o mils. Los valores se convierten automáticamente.",
+        "tip_language": "Selecciona el idioma de la interfaz. Se guarda en el archivo de ajustes JSON.",
+        "tip_cleanup": "Elimina todos los grupos SHIELDING_CAN generados anteriormente antes de crear uno nuevo.",
+        "report_finished": "Ha terminado.",
+        "report_source_layer": "Capa de origen",
+        "report_candidates": "Candidatas",
+        "report_placed_vias": "Vías colocadas",
+        "report_skipped_keepout": "Omitidas por zona de exclusión",
+        "report_skipped_collision": "Omitidas por pistas/pads/vías",
+        "report_mask_segments": "Segmentos de máscara",
+        "report_courtyard_boxes": "Áreas de exclusión de courtyard",
+        "report_zones": "Zonas/polígonos",
+        "report_ignored": "ignorados",
+        "report_adjusted_pitch": "Paso ajustado por lado",
+        "style_settings": "Estilo del blindaje",
+        "style": "Estilo",
+        "style_solid": "Continuo",
+        "style_spaced": "Pads espaciados",
+        "pad_length": "Largo del pad",
+        "pad_gap": "Hueco entre pads",
+        "gap_vias": "Vías en modo espaciado",
+        "vias_pads": "Solo en los pads",
+        "vias_perimeter": "Todo el perímetro",
+        "vias_none": "Sin vías",
+        "copper": "Crear cobre",
+        "silk": "Líneas de serigrafía en los huecos",
+        "tip_style": "Marco continuo o pads separados con esquinas en L.",
+        "tip_pad_length": "Largo deseado del pad. El plugin lo ajusta para que cada lado quede simétrico.",
+        "tip_pad_gap": "Distancia exacta entre pads contiguos.",
+        "tip_gap_vias": "Dónde se colocan las vías cuando los pads están espaciados.",
+        "tip_copper": "Añade cobre en la red elegida bajo cada apertura de máscara. Sin esta opción, ya debe existir una zona de cobre debajo.",
+        "tip_silk": "Dibuja una línea de serigrafía en cada hueco, en la misma cara que la máscara.",
+        "preview": "Previsualización",
+        "preview_no_copper": "Solo máscara: hace falta una zona de cobre debajo.",
+        "err_select": "Selecciona un único rectángulo en User.Drawings y ejecuta ShieldingCan.",
+        "err_layer": "El rectángulo seleccionado debe estar en User.Drawings.",
+        "err_pitch": "El paso entre vías debe ser mayor que cero.",
+        "err_drill": "El taladro no puede ser mayor que el diámetro de la vía.",
+        "err_net": "No se encontró la red '{name}' en esta placa.",
+        "err_value": "{name}: introduce un número entre 0 y 1000 mm.",
+        "err_pad_size": "Los pads no caben: usa un rectángulo mayor, un pad más largo, un hueco mayor que cero o menos filas.",
+        "err_too_many": "Demasiadas vías para previsualizar. Aumenta el paso entre vías.",
     },
 }
 
@@ -443,20 +613,23 @@ def make_via(board, pos, diameter, drill, net):
     via.SetPosition(v2(pos[0], pos[1]))
     via.SetWidth(int(diameter))
     via.SetDrill(int(drill))
-    if net is not None:
-        try:
-            via.SetNetCode(net.GetNetCode())
-        except Exception:
-            try:
-                via.SetNet(net)
-            except Exception:
-                pass
+    set_item_net(via, net)
     board.Add(via)
     return via
 
 
-def delete_guard_trace_groups(board):
-    removed = 0
+def set_item_net(item, net):
+    if net is not None:
+        try:
+            item.SetNetCode(net.GetNetCode())
+        except Exception:
+            try:
+                item.SetNet(net)
+            except Exception:
+                pass
+
+
+def get_shielding_groups(board):
     try:
         groups = list(board.Groups())
     except Exception:
@@ -464,10 +637,13 @@ def delete_guard_trace_groups(board):
             groups = list(board.GetGroups())
         except Exception:
             groups = []
-    for group in groups:
+    return [g for g in groups if g.GetName() == GROUP_NAME or g.GetName() in OLD_GROUP_NAMES]
+
+
+def delete_guard_trace_groups(board):
+    removed = 0
+    for group in get_shielding_groups(board):
         try:
-            if group.GetName() != GROUP_NAME and group.GetName() not in OLD_GROUP_NAMES:
-                continue
             items = list(group.GetItemsDeque())
             for item in items:
                 try:
@@ -729,18 +905,26 @@ def unique_points(points):
 
 def merge_close_points(points, min_dist):
     pts = list(points)
+    if min_dist <= 0:
+        return pts
     changed = True
     while changed:
         changed = False
         out = []
         used = [False] * len(pts)
+        # Grid cells keep this fast enough for the live preview.
+        cells = {}
+        for i, p in enumerate(pts):
+            cells.setdefault((int(p[0] // min_dist), int(p[1] // min_dist)), []).append(i)
         for i, p in enumerate(pts):
             if used[i]:
                 continue
             cluster = [p]
             used[i] = True
-            for j in range(i + 1, len(pts)):
-                if used[j]:
+            cx, cy = int(p[0] // min_dist), int(p[1] // min_dist)
+            near = sorted(j for dx in (-1, 0, 1) for dy in (-1, 0, 1) for j in cells.get((cx + dx, cy + dy), ()))
+            for j in near:
+                if j <= i or used[j]:
                     continue
                 if dist(p, pts[j]) < min_dist:
                     cluster.append(pts[j])
@@ -990,6 +1174,331 @@ def build_blocked_intervals_for_side(board, a, b, corridor_half_width, extra, sn
 
     return normalize_intervals(blocked, length)
 
+
+def find_selected_rectangle(board, lang="en"):
+    selected = []
+    user_drawings = get_layer_by_name(board, "User.Drawings", None)
+    for d in get_all_drawings(board):
+        if item_is_selected(d) and is_rect_shape(d):
+            selected.append(d)
+    if len(selected) != 1:
+        raise RuntimeError(tr(lang, "err_select"))
+    rect = selected[0]
+    if user_drawings is not None and rect.GetLayer() != user_drawings:
+        raise RuntimeError(tr(lang, "err_layer"))
+    return rect
+
+
+def take_snapshot(board):
+    """Read all obstacles once, as (item, bbox, generated by this plugin)."""
+    own = set()
+    for group in get_shielding_groups(board):
+        own.update(item.m_Uuid.AsString() for item in group.GetItemsDeque())
+
+    def entries(items):
+        return [(i, bbox_xy(item_bbox(i)), i.m_Uuid.AsString() in own) for i in items]
+
+    return {
+        "tracks": entries(get_all_tracks_and_vias(board)),
+        "pads": entries(get_all_pads(board)),
+        "courtyards": get_courtyard_keepout_boxes(board),
+    }
+
+
+def pad_gaps(length, pad, gap):
+    """Split a side into equal pads. Return (real pad length, [(start, end) of each gap])."""
+    n = max(0, int(round((length - 2 * pad - gap) / (pad + gap))))
+    real_pad = (length - (n + 1) * gap) / (n + 2)
+    step = real_pad + gap
+    return real_pad, [(real_pad + i * step, (i + 1) * step) for i in range(n + 1)]
+
+
+def compute_layout(board, bounds, cfg, snapshot, max_vias=None):
+    """Calculate everything to be generated, without changing the board."""
+    lang = cfg.get("language", "en")
+    if cfg["pitch"] <= 0:
+        raise RuntimeError(tr(lang, "err_pitch"))
+    if cfg["drill"] > cfg["via_dia"]:
+        raise RuntimeError(tr(lang, "err_drill"))
+    x0, y0, x1, y1 = bounds
+    sign = 1 if cfg["outside"] else -1
+
+    via_dia = iu(cfg["via_dia"])
+    drill = iu(cfg["drill"])
+    desired_pitch = iu(cfg["pitch"])
+    edge_offset = iu(cfg["edge_offset"])
+    row_spacing = iu(cfg["row_spacing"])
+    clearance = iu(cfg["clearance"])
+    keepout_margin = iu(cfg["keepout_margin"])
+    if cfg["copper"]:
+        # The strips are copper too, so they must also respect the copper clearance.
+        keepout_margin = max(keepout_margin, clearance)
+    spaced = cfg["style"] == STYLE_SPACED
+    pads_only = spaced and cfg["gap_vias"] == VIAS_PADS
+    no_vias = spaced and cfg["gap_vias"] == VIAS_NONE
+    collision_radius = via_dia // 2 + clearance
+    mask_width = via_dia + 2 * iu(cfg["mask_extra"])
+    mask_half = mask_width / 2.0
+
+    mask_layers = []
+    if cfg["mask_side"] in ("Both", "F.Mask"):
+        mask_layers.append(pcbnew.F_Mask)
+    if cfg["mask_side"] in ("Both", "B.Mask"):
+        mask_layers.append(pcbnew.B_Mask)
+
+    band = (cfg["rows"] - 1) * row_spacing
+    if max_vias is not None and not no_vias:
+        perimeter = 2 * ((x1 - x0) + (y1 - y0)) + 8 * (edge_offset + band)
+        if cfg["rows"] * perimeter / max(1, desired_pitch) > max_vias:
+            raise RuntimeError(tr(lang, "err_too_many"))
+
+    # Only obstacles close enough to touch the frame matter.
+    reach = edge_offset + band + mask_width + clearance + keepout_margin
+    region = (x0 - reach, y0 - reach, x1 + reach, y1 + reach)
+
+    def nearby(bb):
+        return bb is not None and bb[0] <= region[2] and bb[2] >= region[0] and bb[1] <= region[3] and bb[3] >= region[1]
+
+    def obstacles(kind):
+        return [i for i, bb, own in snapshot[kind] if nearby(bb) and not (own and cfg["cleanup"])]
+
+    snapshot_tracks_vias = obstacles("tracks")
+    snapshot_pads = obstacles("pads")
+    courtyard_keepout_boxes = [bb for bb in snapshot["courtyards"] if nearby(bb)]
+
+    # Gaps are measured on the centerline of the whole band and kept in board
+    # coordinates, so they line up across all rows.
+    gaps_x = []
+    gaps_y = []
+    silk = []
+    if spaced:
+        mid = sign * (edge_offset + band / 2.0)
+        cx0 = x0 - mid; cy0 = y0 - mid; cx1 = x1 + mid; cy1 = y1 + mid
+        pad_length = iu(cfg["pad_length"])
+        pad_gap = iu(cfg["pad_gap"])
+        for start, end, gaps in ((cx0, cx1, gaps_x), (cy0, cy1, gaps_y)):
+            too_many = end - start > 1000 * (pad_length + pad_gap)
+            if pad_gap <= 0 or pad_length <= 0 or end <= start or too_many:
+                raise RuntimeError(tr(lang, "err_pad_size"))
+            real_pad, side_gaps = pad_gaps(end - start, pad_length, pad_gap)
+            # The corner leg of the innermost row is shorter by half the band.
+            if real_pad - band / 2.0 <= mask_width:
+                raise RuntimeError(tr(lang, "err_pad_size"))
+            gaps.extend((start + g0, start + g1) for g0, g1 in side_gaps)
+
+        silk_margin = iu(SILK_END_MARGIN_MM)
+        if cfg["silk"] and pad_gap > 2 * silk_margin:
+            lines = [((g0 + silk_margin, y), (g1 - silk_margin, y)) for y in (cy0, cy1) for g0, g1 in gaps_x]
+            lines += [((x, g0 + silk_margin), (x, g1 - silk_margin)) for x in (cx0, cx1) for g0, g1 in gaps_y]
+            for mask_layer in mask_layers:
+                front = mask_layer == pcbnew.F_Mask
+                pad_boxes = [item_bbox(p) for p in snapshot_pads if pad_on_layer(p, pcbnew.F_Cu if front else pcbnew.B_Cu)]
+                for p0, p1 in lines:
+                    center = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
+                    if not any(bbox_intersects_circle(box, center, pad_gap / 2.0) for box in pad_boxes):
+                        silk.append((pcbnew.F_SilkS if front else pcbnew.B_SilkS, p0, p1))
+
+    skipped_collision = 0
+    skipped_keepout = 0
+    masks = []
+    vias = []
+    pitch_reports = []
+
+    all_points = []
+    allowed_by_side = []
+
+    for row in range(cfg["rows"]):
+        off = sign * (edge_offset + row * row_spacing)
+        rx0 = x0 - off; ry0 = y0 - off; rx1 = x1 + off; ry1 = y1 + off
+        if rx1 <= rx0 or ry1 <= ry0:
+            continue
+        corners = [(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1)]
+        sides = [(corners[0], corners[1]), (corners[1], corners[2]), (corners[2], corners[3]), (corners[3], corners[0])]
+        row_stagger = (row % 2) == 1 and cfg["staggered"]
+
+        for si, (a, b) in enumerate(sides):
+            length = dist(a, b)
+            horizontal_side = si % 2 == 0
+            gap_blocked = []
+            for g0, g1 in (gaps_x if horizontal_side else gaps_y):
+                ends = [point_to_side_param((g, a[1]) if horizontal_side else (a[0], g), a, b) for g in (g0, g1)]
+                gap_blocked.append((min(ends), max(ends)))
+
+            # Via keepout and mask keepout use different rules:
+            # - vias are blocked by obstacle half-width + via radius + Collision clearance
+            # - mask openings are blocked by obstacle half-width + mask half-width + Keepout break margin
+            via_blocked = build_blocked_intervals_for_side(board, a, b, via_dia / 2.0, clearance, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="via")
+
+            # Courtyard keepouts use the same via spacing rule as copper obstacles:
+            # obstacle boundary + via radius + Collision clearance.
+            # This keeps the visual via distance near Courtyard equal to the
+            # distance near tracks/pads.
+            courtyard_via_blocked = build_courtyard_blocked_intervals_for_side(
+                a, b,
+                via_dia / 2.0,
+                clearance + iu(COURTYARD_VIA_EXTRA_MARGIN_MM),
+                courtyard_keepout_boxes
+            )
+            via_blocked = normalize_intervals(via_blocked + courtyard_via_blocked, length)
+            f_allowed = None
+            b_allowed = None
+            if pcbnew.F_Mask in mask_layers:
+                f_blocked = build_blocked_intervals_for_side(board, a, b, mask_half, keepout_margin, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="f_mask")
+                f_blocked += gap_blocked
+                f_allowed = invert_intervals(f_blocked, length)
+                if pads_only:
+                    via_blocked = via_blocked + f_blocked
+            if pcbnew.B_Mask in mask_layers:
+                b_blocked = build_blocked_intervals_for_side(board, a, b, mask_half, keepout_margin, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="b_mask")
+                b_blocked += gap_blocked
+                b_allowed = invert_intervals(b_blocked, length)
+                if pads_only:
+                    via_blocked = via_blocked + b_blocked
+
+            if pads_only:
+                via_blocked = via_blocked + gap_blocked
+            via_allowed = invert_intervals(via_blocked, length)
+            allowed_by_side.append((a, b, via_allowed))
+
+            # Build each mask side with its own same-side obstacle intervals.
+            # F.Cu cuts only F.Mask; B.Cu cuts only B.Mask; inner copper cuts vias only.
+            for layer, allowed in ((pcbnew.F_Mask, f_allowed), (pcbnew.B_Mask, b_allowed)):
+                if allowed is None:
+                    continue
+                for aa, bb in allowed:
+                    # Very short segments do not create useful mask opening and cause visual clutter.
+                    if bb - aa <= mask_width:
+                        continue
+                    p0 = side_point_at(a, b, aa)
+                    p1 = side_point_at(a, b, bb)
+                    # Rounded mask caps only at real rectangle corners.
+                    # Internal ends are obstacle breaks and must stay 90-degree square.
+                    eps = max(2, int(mask_width * 0.02))
+                    round_start = aa <= eps
+                    round_end = bb >= length - eps
+                    masks.append((layer, p0, p1, round_start, round_end))
+
+            if no_vias:
+                continue
+
+            # Fill each allowed via segment independently.
+            # Do not place endpoint vias directly at the beginning/end of an
+            # allowed segment created by a keepout (especially Courtyard).
+            # Real rectangle corners are still included because their allowed
+            # segment starts at 0 or ends at side length.
+            segment_reports = []
+            # Inside a spaced pad, vias keep the same margin at the ends as at the sides.
+            endpoint_margin = mask_half if pads_only else via_dia / 2.0 + clearance
+
+            for va, vb in via_allowed:
+                seg_len = vb - va
+                if seg_len <= (mask_width if pads_only else 0):
+                    continue
+
+                if pads_only:
+                    # Spread vias evenly between the first and last one of the pad.
+                    at_start = va <= max(2, int(via_dia * 0.02))
+                    at_end = vb >= length - max(2, int(via_dia * 0.02))
+                    first = va if at_start else va + endpoint_margin
+                    last = vb if at_end else vb - endpoint_margin
+                    intervals = max(1, int(round((last - first) / desired_pitch)))
+                    real_pitch = (last - first) / intervals
+                    segment_reports.append(f"{mm(real_pitch):.3f}")
+                    if row_stagger:
+                        ts = [first + (i + 0.5) * real_pitch for i in range(intervals)]
+                        ts += [t for t, corner in ((first, at_start), (last, at_end)) if corner]
+                    else:
+                        ts = [first + i * real_pitch for i in range(intervals + 1)]
+                    all_points.extend((side_point_at(a, b, t), a, b, via_allowed, t) for t in ts)
+                    continue
+
+                intervals = max(1, int(round(seg_len / desired_pitch)))
+                real_pitch = seg_len / intervals
+                segment_reports.append(f"{mm(real_pitch):.3f}")
+
+                local_ts = []
+
+                # Include only real side endpoints, not keepout-cut endpoints.
+                if va <= max(2, int(via_dia * 0.02)):
+                    local_ts.append(va)
+                else:
+                    first = va + endpoint_margin
+                    if first < vb:
+                        local_ts.append(first)
+
+                if vb >= length - max(2, int(via_dia * 0.02)):
+                    local_ts.append(vb)
+                else:
+                    last = vb - endpoint_margin
+                    if last > va:
+                        local_ts.append(last)
+
+                # Interior points, fitted to this allowed segment.
+                stagger_offset = real_pitch / 2.0 if row_stagger else 0.0
+                for ii in range(1, intervals):
+                    tt = va + ii * real_pitch + stagger_offset
+                    if tt > va + endpoint_margin and tt < vb - endpoint_margin:
+                        local_ts.append(tt)
+
+                for tt in local_ts:
+                    p = side_point_at(a, b, tt)
+                    all_points.append((p, a, b, via_allowed, tt))
+
+            if segment_reports:
+                pitch_reports.append(f"R{row+1} S{si+1}: " + "/".join(segment_reports) + " mm")
+            else:
+                pitch_reports.append(f"R{row+1} S{si+1}: no allowed via segment")
+
+    # Merge points that are too close, mainly for staggered corner conflicts.
+    raw_points = [p for (p, _a, _b, _allowed, _t) in all_points]
+    merged_points = unique_points(merge_close_points(raw_points, via_dia * 0.95))
+
+    for p in merged_points:
+        # A via may be created only if it fits inside at least one actual mask segment.
+        inside_mask = False
+        for a, b, allowed in allowed_by_side:
+            # It must lie near this side line and inside an allowed interval.
+            length = dist(a, b)
+            if length <= 0:
+                continue
+            horizontal = abs(a[1] - b[1]) <= abs(a[0] - b[0])
+            if horizontal:
+                if abs(p[1] - a[1]) > 1:
+                    continue
+            else:
+                if abs(p[0] - a[0]) > 1:
+                    continue
+            # via_allowed already contains via radius + clearance, so do
+            # not shrink the interval once more by via radius here.
+            if point_allowed_on_side(p, a, b, allowed, 0):
+                inside_mask = True
+                break
+        if not inside_mask:
+            skipped_keepout += 1
+            continue
+        if is_collision_with_snapshot(p, collision_radius, snapshot_tracks_vias, snapshot_pads):
+            skipped_collision += 1
+            continue
+        vias.append(p)
+
+    return {
+        "vias": vias,
+        "masks": masks,
+        "silk": silk,
+        "via_dia": via_dia,
+        "drill": drill,
+        "mask_width": mask_width,
+        "candidates": len(merged_points),
+        "skipped_keepout": skipped_keepout,
+        "skipped_collision": skipped_collision,
+        "pitch_reports": pitch_reports,
+        "courtyard_count": len(snapshot["courtyards"]),
+        "tracks": snapshot_tracks_vias,
+        "pads": snapshot_pads,
+        "courtyards": courtyard_keepout_boxes,
+    }
+
+
 def get_settings_path():
     """Return path to JSON settings file.
 
@@ -1026,9 +1535,123 @@ def save_json_settings(data):
 
 
 
+class PreviewPanel(wx.Panel):
+    """Draws the result of compute_layout, or a message when there is none."""
+
+    def __init__(self, parent):
+        super().__init__(parent, size=(440, 440), style=wx.BORDER_THEME | wx.FULL_REPAINT_ON_RESIZE)
+        self.SetMinSize((440, 440))
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.data = None
+        self.message = ""
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+
+    def show(self, data, message=""):
+        self.data = data
+        self.message = message
+        self.Refresh()
+
+    def on_paint(self, _event):
+        self.draw(wx.AutoBufferedPaintDC(self), *self.GetClientSize())
+
+    def draw(self, dc, width, height):
+        dc.SetBackground(wx.Brush(wx.Colour(0, 16, 35)))
+        dc.Clear()
+        gc = wx.GraphicsContext.Create(dc)
+        if gc is None or width < 40 or height < 60:
+            return
+        if self.data:
+            self.draw_layout(gc, width, height - 24)
+        if self.message:
+            dc_font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+            gc.SetFont(dc_font, wx.Colour(235, 235, 235))
+            lines = [""]
+            for word in self.message.split():
+                candidate = (lines[-1] + " " + word).strip()
+                if lines[-1] and gc.GetTextExtent(candidate)[0] > width - 24:
+                    lines.append(word)
+                else:
+                    lines[-1] = candidate
+            line_h = gc.GetTextExtent("Ag")[1]
+            y = height - 4 - line_h * len(lines) if self.data else (height - line_h * len(lines)) / 2
+            for line in lines:
+                gc.DrawText(line, (width - gc.GetTextExtent(line)[0]) / 2, y)
+                y += line_h
+
+    def draw_layout(self, gc, width, height):
+        d = self.data
+        half = d["mask_width"] / 2.0
+        points = [(d["rect"][0], d["rect"][1]), (d["rect"][2], d["rect"][3])] + d["vias"]
+        for _layer, p0, p1, _rs, _re in d["masks"]:
+            points += [p0, p1]
+        x0 = min(p[0] for p in points) - half; x1 = max(p[0] for p in points) + half
+        y0 = min(p[1] for p in points) - half; y1 = max(p[1] for p in points) + half
+        margin = 16
+        scale = min((width - 2 * margin) / (x1 - x0), (height - 2 * margin) / (y1 - y0))
+        ox = (width - (x1 - x0) * scale) / 2 - x0 * scale
+        oy = (height - (y1 - y0) * scale) / 2 - y0 * scale
+
+        def xy(p):
+            return p[0] * scale + ox, p[1] * scale + oy
+
+        def box(b):
+            ax, ay = xy(b[:2])
+            return ax, ay, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale
+
+        def disc(p, radius):
+            cx, cy = xy(p)
+            r = max(0.5, radius * scale)
+            gc.DrawEllipse(cx - r, cy - r, 2 * r, 2 * r)
+
+        def line(p0, p1, line_width, colour, cap=wx.CAP_ROUND):
+            gc.SetPen(gc.CreatePen(wx.GraphicsPenInfo(colour, max(1.0, line_width * scale)).Cap(cap)))
+            gc.StrokeLine(*xy(p0), *xy(p1))
+
+        no_pen = wx.TRANSPARENT_PEN
+        # Back side first, so the front side stays readable.
+        front_colour = wx.Colour(205, 165, 75) if d["copper"] else wx.Colour(125, 60, 115)
+        back_colour = wx.Colour(70, 105, 150)
+        for wanted, colour in ((pcbnew.B_Mask, back_colour), (pcbnew.F_Mask, front_colour)):
+            gc.SetPen(no_pen)
+            gc.SetBrush(wx.Brush(colour))
+            for layer, p0, p1, round_start, round_end in d["masks"]:
+                if layer != wanted:
+                    continue
+                if abs(p1[1] - p0[1]) <= abs(p1[0] - p0[0]):
+                    b = (min(p0[0], p1[0]), p0[1] - half, max(p0[0], p1[0]), p0[1] + half)
+                else:
+                    b = (p0[0] - half, min(p0[1], p1[1]), p0[0] + half, max(p0[1], p1[1]))
+                gc.DrawRectangle(*box(b))
+                if round_start:
+                    disc(p0, half)
+                if round_end:
+                    disc(p1, half)
+
+        for p0, p1, track_width, front in d["tracks"]:
+            line(p0, p1, track_width, wx.Colour(200, 52, 52) if front else wx.Colour(77, 127, 196))
+        gc.SetPen(no_pen)
+        gc.SetBrush(wx.Brush(wx.Colour(200, 52, 52)))
+        for b in d["pads"]:
+            gc.DrawRectangle(*box(b))
+        gc.SetBrush(wx.TRANSPARENT_BRUSH)
+        gc.SetPen(wx.Pen(wx.Colour(255, 38, 226)))
+        for b in d["courtyards"]:
+            gc.DrawRectangle(*box(b))
+        for _layer, p0, p1 in d["silk"]:
+            line(p0, p1, iu(SILK_WIDTH_MM), wx.Colour(240, 240, 240))
+        for radius, colour in ((d["via_dia"] / 2.0, wx.Colour(236, 236, 236)), (d["drill"] / 2.0, wx.Colour(20, 20, 20))):
+            gc.SetPen(no_pen)
+            gc.SetBrush(wx.Brush(colour))
+            for p in d["vias"]:
+                disc(p, radius)
+        gc.SetBrush(wx.TRANSPARENT_BRUSH)
+        gc.SetPen(wx.Pen(wx.Colour(194, 194, 194), 1, wx.PENSTYLE_SHORT_DASH))
+        gc.DrawRectangle(*box(d["rect"]))
+
+
 class ShieldingCanDialog(wx.Dialog):
     def __init__(self, parent, board):
-        super().__init__(parent, title=f"{PLUGIN_NAME} {VERSION}")
+        super().__init__(parent, title=f"{PLUGIN_NAME} {VERSION}", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         
         icon_path = os.path.join(os.path.dirname(__file__), "shieldingcan.png")
         if os.path.exists(icon_path):
@@ -1083,14 +1706,19 @@ class ShieldingCanDialog(wx.Dialog):
         self.mask_extra = wx.TextCtrl(self, value=cfg_read("mask_extra", "0.25"))
         self.keepout_margin = wx.TextCtrl(self, value=cfg_read("keepout_margin", "0.50"))
 
+        self.pad_length = wx.TextCtrl(self, value=cfg_read("pad_length", "3.00"))
+        self.pad_gap = wx.TextCtrl(self, value=cfg_read("pad_gap", "1.00"))
+        self.length_fields = (
+            self.via_dia, self.drill, self.pitch,
+            self.edge_offset, self.row_spacing,
+            self.clearance, self.mask_extra, self.keepout_margin,
+            self.pad_length, self.pad_gap,
+        )
+
         # Stored numeric values in JSON are always millimeters.
         # If the user selected mils last time, convert displayed fields now.
         if not self.units_mm:
-            for ctrl in (
-                self.via_dia, self.drill, self.pitch,
-                self.edge_offset, self.row_spacing,
-                self.clearance, self.mask_extra, self.keepout_margin
-            ):
+            for ctrl in self.length_fields:
                 try:
                     v_mm = float(ctrl.GetValue().replace(",", "."))
                     ctrl.SetValue(f"{v_mm / 0.0254:.2f}".rstrip("0").rstrip("."))
@@ -1111,7 +1739,16 @@ class ShieldingCanDialog(wx.Dialog):
         self.cleanup.SetValue(cfg_read("cleanup", "1") == "1")
 
 
-        self.unit_fields = []
+        self.style = wx.Choice(self, choices=self.style_names())
+        self.style.SetSelection(int(cfg_read("style", "0")))
+        self.gap_vias = wx.Choice(self, choices=self.gap_via_names())
+        self.gap_vias.SetSelection(int(cfg_read("gap_vias", "0")))
+        self.copper = wx.CheckBox(self, label=tr(self.lang, "copper"))
+        self.copper.SetToolTip(tr(self.lang, "tip_copper"))
+        self.copper.SetValue(cfg_read("copper", "0") == "1")
+        self.silk = wx.CheckBox(self, label=tr(self.lang, "silk"))
+        self.silk.SetToolTip(tr(self.lang, "tip_silk"))
+        self.silk.SetValue(cfg_read("silk", "0") == "1")
 
         def fmt_value(v_mm):
             if self.unit_mm.GetValue():
@@ -1126,30 +1763,16 @@ class ShieldingCanDialog(wx.Dialog):
             return val * 0.0254
 
         def convert_units(to_mm):
-            fields = [
-                self.via_dia, self.drill, self.pitch,
-                self.edge_offset, self.row_spacing,
-                self.clearance, self.mask_extra,
-                self.keepout_margin
-            ]
-            values_mm = []
-            old_mm = not to_mm
-            for f in fields:
+            # Fields with invalid text are left as they are.
+            for f in self.length_fields:
                 try:
                     v = float(f.GetValue().replace(",", "."))
                 except Exception:
                     continue
-                if old_mm:
-                    values_mm.append(v)
-                else:
-                    values_mm.append(v * 0.0254)
-
-            for f, mmv in zip(fields, values_mm):
                 if to_mm:
-                    f.SetValue(f"{mmv:.3f}".rstrip("0").rstrip("."))
+                    f.SetValue(f"{v * 0.0254:.3f}".rstrip("0").rstrip("."))
                 else:
-                    mil = mmv / 0.0254
-                    f.SetValue(f"{mil:.2f}".rstrip("0").rstrip("."))
+                    f.SetValue(f"{v / 0.0254:.2f}".rstrip("0").rstrip("."))
 
         self.unit_mm.Bind(wx.EVT_RADIOBUTTON, lambda evt: convert_units(True))
         self.unit_mils.Bind(wx.EVT_RADIOBUTTON, lambda evt: convert_units(False))
@@ -1241,12 +1864,117 @@ class ShieldingCanDialog(wx.Dialog):
         main.Add(language_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
         main.Add(self.cleanup, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         main.Add(info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
-        main.Add(btns, 0, wx.ALL | wx.EXPAND, 12)
+
+        self.style_box = wx.StaticBoxSizer(wx.VERTICAL, self, tr(self.lang, "style_settings"))
+        style_grid = wx.FlexGridSizer(cols=2, hgap=8, vgap=8)
+        style_grid.AddGrowableCol(1, 1)
+        self.style_labels = {
+            key: add_field(style_grid, tr(self.lang, key), ctrl, tr(self.lang, "tip_" + key))
+            for key, ctrl in (
+                ("style", self.style),
+                ("pad_length", self.pad_length),
+                ("pad_gap", self.pad_gap),
+                ("gap_vias", self.gap_vias),
+            )
+        }
+        self.style_box.Add(style_grid, 0, wx.ALL | wx.EXPAND, 8)
+        self.style_box.Add(self.copper, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        self.style_box.Add(self.silk, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        self.preview_box = wx.StaticBoxSizer(wx.VERTICAL, self, tr(self.lang, "preview"))
+        self.preview = PreviewPanel(self)
+        self.preview_box.Add(self.preview, 1, wx.ALL | wx.EXPAND, 8)
+
+        right = wx.BoxSizer(wx.VERTICAL)
+        right.Add(self.preview_box, 1, wx.TOP | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+        right.Add(self.style_box, 0, wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+        columns = wx.BoxSizer(wx.HORIZONTAL)
+        columns.Add(main, 0, wx.EXPAND)
+        columns.Add(right, 1, wx.EXPAND)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(columns, 1, wx.EXPAND)
+        outer.Add(btns, 0, wx.ALL | wx.EXPAND, 12)
+
         self.language.Bind(wx.EVT_CHOICE, self.on_language_changed)
-        self.SetSizer(main)
-        main.Fit(self)
+
+        # The board cannot change while this modal dialog is open, so one snapshot is enough.
+        self.snapshot = take_snapshot(board)
+        self.preview_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, lambda evt: self.update_preview(), self.preview_timer)
+        for event_type in (wx.EVT_TEXT, wx.EVT_CHOICE, wx.EVT_COMBOBOX, wx.EVT_CHECKBOX, wx.EVT_SPINCTRL):
+            self.Bind(event_type, self.on_setting_changed)
+        self.update_style_fields()
+        self.update_preview()
+
+        self.SetSizer(outer)
+        outer.Fit(self)
         self.SetMinSize(self.GetSize())
         self.Centre()
+
+    def style_names(self):
+        return [tr(self.lang, "style_solid"), tr(self.lang, "style_spaced")]
+
+    def gap_via_names(self):
+        return [tr(self.lang, "vias_pads"), tr(self.lang, "vias_perimeter"), tr(self.lang, "vias_none")]
+
+    def update_style_fields(self):
+        spaced = self.style.GetSelection() == STYLE_SPACED
+        for ctrl in (self.pad_length, self.pad_gap, self.gap_vias, self.silk):
+            ctrl.Enable(spaced)
+
+    def run_detached(self):
+        """Like ShowModal, but GNOME does not glue the window to the PCB editor.
+
+        GNOME moves modal dialogs together with their parent, so show a normal
+        window, disable all the others and wait here until it is closed.
+        """
+        result = [wx.ID_CANCEL]
+        loop = wx.GUIEventLoop()
+
+        def finish(code):
+            result[0] = code
+            if loop.IsRunning():
+                loop.Exit()
+
+        self.Bind(wx.EVT_BUTTON, lambda evt: finish(wx.ID_OK), id=wx.ID_OK)
+        self.Bind(wx.EVT_BUTTON, lambda evt: finish(wx.ID_CANCEL), id=wx.ID_CANCEL)
+        self.Bind(wx.EVT_CLOSE, lambda evt: finish(wx.ID_CANCEL))
+        disabler = wx.WindowDisabler(self)
+        try:
+            self.Show()
+            loop.Run()
+        finally:
+            # Enable the editor before hiding, so it gets the focus back.
+            del disabler
+            self.Hide()
+        return result[0]
+
+    def on_setting_changed(self, event):
+        self.update_style_fields()
+        self.preview_timer.StartOnce(150)
+        event.Skip()
+
+    def update_preview(self):
+        try:
+            cfg = self.read_values()
+            rect = get_rect_bounds(find_selected_rectangle(self.board, self.lang))
+            data = compute_layout(self.board, rect, cfg, self.snapshot, MAX_PREVIEW_VIAS)
+        except Exception as e:
+            self.preview.show(None, str(e))
+            return
+        # Keep plain numbers only: board items may be deleted after this dialog.
+        tracks = []
+        for item in data["tracks"]:
+            if is_via_item(item):
+                data["pads"].append(item)
+            else:
+                tracks.append((pt_tuple(item.GetStart()), pt_tuple(item.GetEnd()), item.GetWidth(), item.GetLayer() == pcbnew.F_Cu))
+        data["tracks"] = tracks
+        data["pads"] = [b for b in (bbox_xy(item_bbox(p)) for p in data["pads"]) if b is not None]
+        data["rect"] = rect
+        data["copper"] = cfg["copper"]
+        mask_only = data["masks"] and not cfg["copper"]
+        self.preview.show(data, tr(self.lang, "preview_no_copper") if mask_only else "")
 
     def on_language_changed(self, event):
         self.lang = LANGUAGES.get(self.language.GetStringSelection(), "en")
@@ -1293,6 +2021,19 @@ class ShieldingCanDialog(wx.Dialog):
             ctrl.SetLabel(tr(self.lang, key))
             ctrl.SetToolTip(tr(self.lang, mask_tip_keys[key]))
 
+        self.style_box.GetStaticBox().SetLabel(tr(self.lang, "style_settings"))
+        self.preview_box.GetStaticBox().SetLabel(tr(self.lang, "preview"))
+        for key, ctrl in self.style_labels.items():
+            ctrl.SetLabel(tr(self.lang, key))
+            ctrl.SetToolTip(tr(self.lang, "tip_" + key))
+        for ctrl, names in ((self.style, self.style_names()), (self.gap_vias, self.gap_via_names())):
+            selection = ctrl.GetSelection()
+            ctrl.SetItems(names)
+            ctrl.SetSelection(max(0, selection))
+        for key, ctrl in (("copper", self.copper), ("silk", self.silk)):
+            ctrl.SetLabel(tr(self.lang, key))
+            ctrl.SetToolTip(tr(self.lang, "tip_" + key))
+
         self.net_label.SetLabel(tr(self.lang, "net_name"))
         self.net_label.SetToolTip(tr(self.lang, "tip_net_name"))
 
@@ -1322,29 +2063,29 @@ class ShieldingCanDialog(wx.Dialog):
         self.SetMinSize(self.GetSize())
         self.CentreOnParent()
 
-    def read_float(self, ctrl, name):
+    def read_float(self, ctrl, key):
         try:
             val = float(ctrl.GetValue().replace(",", "."))
             if self.unit_mils.GetValue():
                 val *= 0.0254
         except Exception:
-            raise ValueError(f"Invalid value for {name}")
-        if val < 0:
-            raise ValueError(f"{name} must be >= 0")
+            val = -1
+        if not 0 <= val <= 1000:
+            raise ValueError(tr(self.lang, "err_value").format(name=tr(self.lang, key)))
         return val
 
-    def values(self):
+    def read_values(self):
         cfg = {
             "net": self.net.GetValue().strip(),
-            "via_dia": self.read_float(self.via_dia, "via diameter"),
+            "via_dia": self.read_float(self.via_dia, "via_diameter"),
             "drill": self.read_float(self.drill, "drill"),
-            "pitch": self.read_float(self.pitch, "pitch"),
+            "pitch": self.read_float(self.pitch, "desired_pitch"),
             "rows": int(self.rows.GetValue()),
-            "edge_offset": self.read_float(self.edge_offset, "first row offset"),
-            "row_spacing": self.read_float(self.row_spacing, "row spacing"),
-            "clearance": self.read_float(self.clearance, "collision clearance"),
-            "mask_extra": self.read_float(self.mask_extra, "mask extra"),
-            "keepout_margin": self.read_float(self.keepout_margin, "keepout break margin"),
+            "edge_offset": self.read_float(self.edge_offset, "first_row_offset"),
+            "row_spacing": self.read_float(self.row_spacing, "row_spacing"),
+            "clearance": self.read_float(self.clearance, "collision_clearance"),
+            "mask_extra": self.read_float(self.mask_extra, "mask_extra"),
+            "keepout_margin": self.read_float(self.keepout_margin, "keepout_margin"),
             "outside": self.side.GetSelection() == 0,
             "side_index": self.side.GetSelection(),
             "mask_side": (
@@ -1356,8 +2097,18 @@ class ShieldingCanDialog(wx.Dialog):
             "mask_side_index": self.mask_side.GetSelection(),
             "staggered": self.staggered.GetValue(),
             "cleanup": self.cleanup.GetValue(),
+            "style": self.style.GetSelection(),
+            "pad_length": self.read_float(self.pad_length, "pad_length"),
+            "pad_gap": self.read_float(self.pad_gap, "pad_gap"),
+            "gap_vias": self.gap_vias.GetSelection(),
+            "copper": self.copper.GetValue(),
+            "silk": self.silk.GetValue(),
             "language": LANGUAGES.get(self.language.GetStringSelection(), "en"),
         }
+        return cfg
+
+    def values(self):
+        cfg = self.read_values()
         self.save(cfg)
         return cfg
 
@@ -1365,13 +2116,15 @@ class ShieldingCanDialog(wx.Dialog):
         try:
             data = {}
             data["net"] = cfg["net"]
-            for key in ("via_dia", "drill", "pitch", "edge_offset", "row_spacing", "clearance", "mask_extra", "keepout_margin"):
+            for key in ("via_dia", "drill", "pitch", "edge_offset", "row_spacing", "clearance", "mask_extra", "keepout_margin", "pad_length", "pad_gap", "style", "gap_vias"):
                 data[key] = cfg[key]
             data["rows"] = cfg["rows"]
             data["side"] = cfg["side_index"]
             data["mask_side"] = cfg["mask_side_index"]
             data["staggered"] = 1 if cfg["staggered"] else 0
             data["cleanup"] = 1 if cfg["cleanup"] else 0
+            data["copper"] = 1 if cfg["copper"] else 0
+            data["silk"] = 1 if cfg["silk"] else 0
             data["units_mm"] = "mm" if self.unit_mm.GetValue() else "mils"
             data["language"] = LANGUAGES.get(self.language.GetStringSelection(), "en")
             save_json_settings(data)
@@ -1389,15 +2142,18 @@ class ShieldingCanPlugin(pcbnew.ActionPlugin):
 
     def Run(self):
         board = pcbnew.GetBoard()
-        dlg = ShieldingCanDialog(None, board)
+        # Without a parent, wx uses the KiCad project window and raises it over the PCB editor.
+        parent = wx.FindWindowByName("PcbFrame") or wx.GetActiveWindow()
+        dlg = ShieldingCanDialog(parent, board)
         try:
-            if dlg.ShowModal() != wx.ID_OK:
+            if dlg.run_detached() != wx.ID_OK:
                 return
             cfg = dlg.values()
         except Exception as e:
-            wx.MessageBox(str(e), PLUGIN_NAME, wx.OK | wx.ICON_ERROR)
+            wx.MessageBox(str(e), PLUGIN_NAME, wx.OK | wx.ICON_ERROR, parent)
             return
         finally:
+            dlg.preview_timer.Stop()
             dlg.Destroy()
         try:
             report = self.build(board, cfg)
@@ -1405,227 +2161,46 @@ class ShieldingCanPlugin(pcbnew.ActionPlugin):
                 pcbnew.Refresh()
             except Exception:
                 pass
-            wx.MessageBox(report, PLUGIN_NAME, wx.OK | wx.ICON_INFORMATION)
+            wx.MessageBox(report, PLUGIN_NAME, wx.OK | wx.ICON_INFORMATION, parent)
         except Exception as e:
-            wx.MessageBox(str(e), PLUGIN_NAME, wx.OK | wx.ICON_ERROR)
-
-    def find_selected_rectangle(self, board):
-        selected = []
-        user_drawings = get_layer_by_name(board, "User.Drawings", None)
-        for d in get_all_drawings(board):
-            if item_is_selected(d) and is_rect_shape(d):
-                selected.append(d)
-        if len(selected) != 1:
-            raise RuntimeError("Select exactly one graphic rectangle on User.Drawings, then run ShieldingCan.")
-        rect = selected[0]
-        if user_drawings is not None and rect.GetLayer() != user_drawings:
-            raise RuntimeError("The selected source rectangle must be on User.Drawings.")
-        return rect
+            wx.MessageBox(str(e), PLUGIN_NAME, wx.OK | wx.ICON_ERROR, parent)
 
     def build(self, board, cfg):
-        rect = self.find_selected_rectangle(board)
-        if cfg["pitch"] <= 0:
-            raise RuntimeError("Desired via pitch must be greater than zero.")
-        if cfg["drill"] > cfg["via_dia"]:
-            raise RuntimeError("Drill must not be larger than via diameter.")
+        lang = cfg.get("language", "en")
+        rect = find_selected_rectangle(board, lang)
         net = get_net_by_name(board, cfg["net"])
         if cfg["net"] and net is None:
-            raise RuntimeError(f"Net '{cfg['net']}' was not found in this board.")
+            raise RuntimeError(tr(lang, "err_net").format(name=cfg["net"]))
 
+        # Calculate first: invalid settings must not delete the previous group.
+        out = compute_layout(board, get_rect_bounds(rect), cfg, take_snapshot(board))
         if cfg["cleanup"]:
             delete_guard_trace_groups(board)
 
-        # Snapshot existing objects AFTER cleanup, before adding new guard trace.
-        snapshot_tracks_vias = get_all_tracks_and_vias(board)
-        snapshot_pads = get_all_pads(board)
-        courtyard_keepout_boxes = get_courtyard_keepout_boxes(board)
-
         group = create_group(board)
-        x0, y0, x1, y1 = get_rect_bounds(rect)
-        sign = 1 if cfg["outside"] else -1
+        copper_layers = {pcbnew.F_Mask: pcbnew.F_Cu, pcbnew.B_Mask: pcbnew.B_Cu}
+        for layer, p0, p1, round_start, round_end in out["masks"]:
+            for item in make_mask_mixed_cap_segment(board, layer, p0, p1, out["mask_width"], round_start, round_end):
+                group_add(group, item)
+            if cfg["copper"]:
+                for item in make_mask_mixed_cap_segment(board, copper_layers[layer], p0, p1, out["mask_width"], round_start, round_end):
+                    set_item_net(item, net)
+                    group_add(group, item)
+        for layer, p0, p1 in out["silk"]:
+            group_add(group, make_segment(board, layer, p0, p1, iu(SILK_WIDTH_MM)))
+        for p in out["vias"]:
+            group_add(group, make_via(board, p, out["via_dia"], out["drill"], net))
 
-        via_dia = iu(cfg["via_dia"])
-        drill = iu(cfg["drill"])
-        desired_pitch = iu(cfg["pitch"])
-        edge_offset = iu(cfg["edge_offset"])
-        row_spacing = iu(cfg["row_spacing"])
-        clearance = iu(cfg["clearance"])
-        keepout_margin = iu(cfg["keepout_margin"])
-        collision_radius = via_dia // 2 + clearance
-        mask_width = via_dia + 2 * iu(cfg["mask_extra"])
-        mask_half = mask_width / 2.0
-
-        mask_layers = []
-        if cfg["mask_side"] in ("Both", "F.Mask"):
-            mask_layers.append(pcbnew.F_Mask)
-        if cfg["mask_side"] in ("Both", "B.Mask"):
-            mask_layers.append(pcbnew.B_Mask)
-
-        total_candidates = 0
-        placed = 0
-        skipped_collision = 0
-        skipped_keepout = 0
-        mask_segments = 0
-        pitch_reports = []
-
-        all_points = []
-        allowed_by_side = []
-
-        for row in range(cfg["rows"]):
-            off = sign * (edge_offset + row * row_spacing)
-            rx0 = x0 - off; ry0 = y0 - off; rx1 = x1 + off; ry1 = y1 + off
-            if rx1 <= rx0 or ry1 <= ry0:
-                continue
-            corners = [(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1)]
-            sides = [(corners[0], corners[1]), (corners[1], corners[2]), (corners[2], corners[3]), (corners[3], corners[0])]
-            row_stagger = (row % 2) == 1 and cfg["staggered"]
-
-            for si, (a, b) in enumerate(sides):
-                length = dist(a, b)
-                # Via keepout and mask keepout use different rules:
-                # - vias are blocked by obstacle half-width + via radius + Collision clearance
-                # - mask openings are blocked by obstacle half-width + mask half-width + Keepout break margin
-                via_blocked = build_blocked_intervals_for_side(board, a, b, via_dia / 2.0, clearance, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="via")
-
-                # Courtyard keepouts use the same via spacing rule as copper obstacles:
-                # obstacle boundary + via radius + Collision clearance.
-                # This keeps the visual via distance near Courtyard equal to the
-                # distance near tracks/pads.
-                courtyard_via_blocked = build_courtyard_blocked_intervals_for_side(
-                    a, b,
-                    via_dia / 2.0,
-                    clearance + iu(COURTYARD_VIA_EXTRA_MARGIN_MM),
-                    courtyard_keepout_boxes
-                )
-                via_blocked = normalize_intervals(via_blocked + courtyard_via_blocked, length)
-                via_allowed = invert_intervals(via_blocked, length)
-                allowed_by_side.append((a, b, via_allowed))
-
-                f_allowed = None
-                b_allowed = None
-                if pcbnew.F_Mask in mask_layers:
-                    f_blocked = build_blocked_intervals_for_side(board, a, b, mask_half, keepout_margin, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="f_mask")
-                    f_allowed = invert_intervals(f_blocked, length)
-                if pcbnew.B_Mask in mask_layers:
-                    b_blocked = build_blocked_intervals_for_side(board, a, b, mask_half, keepout_margin, snapshot_tracks_vias, snapshot_pads, courtyard_keepout_boxes, mode="b_mask")
-                    b_allowed = invert_intervals(b_blocked, length)
-
-                # Draw each mask side with its own same-side obstacle intervals.
-                # F.Cu cuts only F.Mask; B.Cu cuts only B.Mask; inner copper cuts vias only.
-                for layer, allowed in ((pcbnew.F_Mask, f_allowed), (pcbnew.B_Mask, b_allowed)):
-                    if allowed is None:
-                        continue
-                    for aa, bb in allowed:
-                        # Very short segments do not create useful mask opening and cause visual clutter.
-                        if bb - aa <= mask_width:
-                            continue
-                        p0 = side_point_at(a, b, aa)
-                        p1 = side_point_at(a, b, bb)
-                        # Rounded mask caps only at real rectangle corners.
-                        # Internal ends are obstacle breaks and must stay 90-degree square.
-                        eps = max(2, int(mask_width * 0.02))
-                        round_start = aa <= eps
-                        round_end = bb >= length - eps
-                        seg_items = make_mask_mixed_cap_segment(board, layer, p0, p1, mask_width, round_start, round_end)
-                        for seg in seg_items:
-                            group_add(group, seg)
-                        mask_segments += 1
-
-                # Fill each allowed via segment independently.
-                # Do not place endpoint vias directly at the beginning/end of an
-                # allowed segment created by a keepout (especially Courtyard).
-                # Real rectangle corners are still included because their allowed
-                # segment starts at 0 or ends at side length.
-                segment_reports = []
-                endpoint_margin = via_dia / 2.0 + clearance
-
-                for va, vb in via_allowed:
-                    seg_len = vb - va
-                    if seg_len <= 0:
-                        continue
-
-                    intervals = max(1, int(round(seg_len / desired_pitch)))
-                    real_pitch = seg_len / intervals
-                    segment_reports.append(f"{mm(real_pitch):.3f}")
-
-                    local_ts = []
-
-                    # Include only real side endpoints, not keepout-cut endpoints.
-                    if va <= max(2, int(via_dia * 0.02)):
-                        local_ts.append(va)
-                    else:
-                        first = va + endpoint_margin
-                        if first < vb:
-                            local_ts.append(first)
-
-                    if vb >= length - max(2, int(via_dia * 0.02)):
-                        local_ts.append(vb)
-                    else:
-                        last = vb - endpoint_margin
-                        if last > va:
-                            local_ts.append(last)
-
-                    # Interior points, fitted to this allowed segment.
-                    stagger_offset = real_pitch / 2.0 if row_stagger else 0.0
-                    for ii in range(1, intervals):
-                        tt = va + ii * real_pitch + stagger_offset
-                        if tt > va + endpoint_margin and tt < vb - endpoint_margin:
-                            local_ts.append(tt)
-
-                    for tt in local_ts:
-                        p = side_point_at(a, b, tt)
-                        all_points.append((p, a, b, via_allowed, tt))
-
-                if segment_reports:
-                    pitch_reports.append(f"R{row+1} S{si+1}: " + "/".join(segment_reports) + " mm")
-                else:
-                    pitch_reports.append(f"R{row+1} S{si+1}: no allowed via segment")
-
-        # Merge points that are too close, mainly for staggered corner conflicts.
-        raw_points = [p for (p, _a, _b, _allowed, _t) in all_points]
-        merged_points = unique_points(merge_close_points(raw_points, via_dia * 0.95))
-
-        for p in merged_points:
-            total_candidates += 1
-            # A via may be created only if it fits inside at least one actual mask segment.
-            inside_mask = False
-            for a, b, allowed in allowed_by_side:
-                # It must lie near this side line and inside an allowed interval.
-                length = dist(a, b)
-                if length <= 0:
-                    continue
-                horizontal = abs(a[1] - b[1]) <= abs(a[0] - b[0])
-                if horizontal:
-                    if abs(p[1] - a[1]) > 1:
-                        continue
-                else:
-                    if abs(p[0] - a[0]) > 1:
-                        continue
-                # via_allowed already contains via radius + clearance, so do
-                # not shrink the interval once more by via radius here.
-                if point_allowed_on_side(p, a, b, allowed, 0):
-                    inside_mask = True
-                    break
-            if not inside_mask:
-                skipped_keepout += 1
-                continue
-            if is_collision_with_snapshot(p, collision_radius, snapshot_tracks_vias, snapshot_pads):
-                skipped_collision += 1
-                continue
-            via = make_via(board, p, via_dia, drill, net)
-            group_add(group, via)
-            placed += 1
-
-        lang = cfg.get("language", "en")
+        pitch_reports = out["pitch_reports"]
         return (
             f"ShieldingCan {VERSION} {tr(lang, 'report_finished')}\n\n"
             f"{tr(lang, 'report_source_layer')}: {get_layer_name(board, rect.GetLayer())}\n"
-            f"{tr(lang, 'report_candidates')}: {total_candidates}\n"
-            f"{tr(lang, 'report_placed_vias')}: {placed}\n"
-            f"{tr(lang, 'report_skipped_keepout')}: {skipped_keepout}\n"
-            f"{tr(lang, 'report_skipped_collision')}: {skipped_collision}\n"
-            f"{tr(lang, 'report_mask_segments')}: {mask_segments}\n"
-            f"{tr(lang, 'report_courtyard_boxes')}: {len(courtyard_keepout_boxes)}\n"
+            f"{tr(lang, 'report_candidates')}: {out['candidates']}\n"
+            f"{tr(lang, 'report_placed_vias')}: {len(out['vias'])}\n"
+            f"{tr(lang, 'report_skipped_keepout')}: {out['skipped_keepout']}\n"
+            f"{tr(lang, 'report_skipped_collision')}: {out['skipped_collision']}\n"
+            f"{tr(lang, 'report_mask_segments')}: {len(out['masks'])}\n"
+            f"{tr(lang, 'report_courtyard_boxes')}: {out['courtyard_count']}\n"
             f"{tr(lang, 'report_zones')}: {tr(lang, 'report_ignored')}\n\n"
             f"{tr(lang, 'report_adjusted_pitch')}:\n" + "\n".join(pitch_reports[:16]) +
             ("\n..." if len(pitch_reports) > 16 else "")
